@@ -161,10 +161,10 @@ export const CONFIG = {
       cover: 'assets/img/grass/close-jira.jpg',
       items: [
         { src: 'assets/img/grass/four-px-padding.jpg', caption: 'Convincing the devs that a 4px padding change actually matters, even on an offsite.' },
-        { src: 'assets/img/grass/quick-sync.jpg', caption: 'Hiding from the quick 5 minute sync that was definitely going to take an hour.' },
-        { src: 'assets/img/grass/testing-waters.jpg', caption: 'Testing the waters before pitching a full redesign to management.' },
-        { src: 'assets/img/grass/close-jira.jpg', caption: 'Nature’s polite reminder to close Jira, mute Slack, and log off.' },
         { src: 'assets/img/grass/red-status.jpg', caption: 'The only red status indicator management can’t escalate.' },
+        { src: 'assets/img/grass/quick-sync.jpg', caption: 'Hiding from the quick 5 minute sync that was definitely going to take an hour.' },
+        { src: 'assets/img/grass/close-jira.jpg', caption: 'Nature’s polite reminder to close Jira, mute Slack, and log off.' },
+        { src: 'assets/img/grass/testing-waters.jpg', caption: 'Testing the waters before pitching a full redesign to management.' },
       ],
     },
     graphic: {

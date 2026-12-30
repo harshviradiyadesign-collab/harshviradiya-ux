@@ -133,9 +133,9 @@ const PH_UNITS = {   // hero choreography in viewport heights of scroll
   lidA: 3.45, lidB: 4.35,
   diveA: 4.2, diveB: 6.2,
   expA: 6.2, expB: 6.25,
-  workA: 6.5, workStep: .9,
+  workA: 6.5, workStep: .35,
 };
-const VH_HERO = PH_UNITS.workA + PH_UNITS.workStep * (CONFIG.projects.length - 1) + .5;
+const VH_HERO = PH_UNITS.workA + PH_UNITS.workStep * (CONFIG.projects.length - 1) + .3;
 
 const L = { vh: innerHeight, vw: innerWidth };
 function measure() {
@@ -160,7 +160,7 @@ function measure() {
   // about: pinned story then natural scroll
   const about = $('#about'), flow = $('#aboutFlow');
   L.mob = w <= 640;
-  L.aboutPin = (L.mob ? 2.1 : 2.6) * h;
+  L.aboutPin = (L.mob ? 1.15 : 1.25) * h;
   flow.style.transform = 'none';
   L.flowH = flow.offsetHeight;
   about.style.height = (L.flowH + L.aboutPin) + 'px';
@@ -351,7 +351,7 @@ function updateHero(dt, y) {
     el.style.transform = `translate3d(0,${(1 - inT) * 150 - clamp(rOut * 1.3 - i * .15) * 165}%,0)`;
   });
 
-  // speech bubble follows the mascot's head
+  // speech bubble follows the mascot's head without ever covering it
   const bub = D.bubble;
   if (hero && H.popped) {
     if (!H.bubbleScrolled && H.p > .002) { H.bubbleScrolled = true; swapBubble(CONFIG.hero.bubbleScroll); }
@@ -360,10 +360,55 @@ function updateHero(dt, y) {
     const vis = clamp(1 - seg(p, ph.orbitA - .01, ph.orbitA + .025));
     const pop = H.bubblePop = (hero.state.pop < .75) ? 0 : damp(H.bubblePop || 0, 1, 7, dt);
     bub.style.opacity = vis * Math.min(1, pop * 1.4);
-    // sits to the right of the head with its tail pointing back at the mascot
-    const bh = bub.offsetHeight, g = L.gap * (1 - (L.mob ? 0 : H.open || 0));
-    const bx = Math.min(hs.x + 14 - g, L.vw - bub.offsetWidth - 30);
-    bub.style.transform = `translate3d(${bx}px,${hs.y - bh / 2 - g}px,0) scale(${.6 + .4 * easeOut(Math.min(1, pop))})`;
+
+    const g = L.gap * (1 - (L.mob ? 0 : H.open || 0));
+    const fw = (L.sw || L.vw) - 2 * g;
+    const fh = (L.sh || L.vh) - 2 * g;
+    const headLeft = (hs.leftX ?? hs.x - 48) - g;
+    const headRight = (hs.rightX ?? hs.x) - g;
+    const headCx = (hs.cx ?? hs.x - 24) - g;
+    const headTop = (hs.topY ?? hs.y - 36) - g;
+    const headY = hs.y - g;
+    const pad = 12;
+    const sideGap = 14;
+    const rightSpace = fw - (headRight + sideGap) - pad;
+    const neededRight = H.bubbleScrolled ? 235 : 115;
+    const above = rightSpace < neededRight;
+
+    bub.classList.toggle('above', above);
+    bub.classList.remove('left');
+    const maxW = above ? Math.min(300, fw - pad * 2) : Math.min(240, rightSpace);
+    bub.style.maxWidth = Math.max(90, Math.floor(maxW)) + 'px';
+
+    let bw = bub.offsetWidth;
+    let bh = bub.offsetHeight;
+    let bx, by;
+    if (above) {
+      const gapAbove = 14;
+      bx = clamp(headCx - bw / 2, pad, Math.max(pad, fw - bw - pad));
+      by = Math.max(pad, headTop - gapAbove - bh);
+      // fallback on extraordinarily short screens so bubble never drops over the mascot's hair
+      const leftSpace = headLeft - sideGap - pad;
+      if (by + bh > headTop - 6 && leftSpace >= 120) {
+        bub.classList.remove('above');
+        bub.classList.add('left');
+        bub.style.maxWidth = Math.floor(Math.min(240, leftSpace)) + 'px';
+        bw = bub.offsetWidth;
+        bh = bub.offsetHeight;
+        bx = Math.max(pad, headLeft - sideGap - bw);
+        by = clamp(headY - bh / 2, pad, Math.max(pad, fh - bh - pad));
+        bub.style.removeProperty('--tail-x');
+      } else {
+        const tailX = clamp(headCx - bx, 20, Math.max(20, bw - 20));
+        bub.style.setProperty('--tail-x', `${Math.round(tailX)}px`);
+      }
+    } else {
+      bx = headRight + sideGap;
+      by = clamp(headY - bh / 2, pad, Math.max(pad, fh - bh - pad));
+      bub.style.removeProperty('--tail-x');
+    }
+    const sc = .6 + .4 * easeOut(Math.min(1, pop));
+    bub.style.transform = `translate3d(${Math.round(bx)}px,${Math.round(by)}px,0) scale(${sc})`;
   }
   D.cue.classList.toggle('show', H.introDone && H.p < .01);
 
@@ -399,10 +444,12 @@ function updateHero(dt, y) {
   return { e };
 }
 
+let bubbleTimer = 0;
 function swapBubble(text) {
   const t = $('#bubbleText');
+  clearTimeout(bubbleTimer);
   t.style.opacity = 0;
-  setTimeout(() => { t.textContent = text; t.style.opacity = 1; }, 220);
+  bubbleTimer = setTimeout(() => { t.textContent = text; t.style.opacity = 1; }, 220);
 }
 
 const stackState = { f: 0 };
@@ -410,7 +457,7 @@ function updateStack(p) {
   const ph = L.ph, n = CONFIG.projects.length;
   const u = seg(p, ph.workA, ph.workB) * (n - 1);
   const i0 = Math.floor(u), fr = u - i0;
-  const f = Math.min(n - 1, i0 + smooth(seg(fr, .18, .82)));
+  const f = Math.min(n - 1, i0 + smooth(seg(fr, .06, .94)));
   stackState.f = f;
   const s = L.stack;
   D.items.forEach((el, i) => {
@@ -442,7 +489,7 @@ function updateAbout(dt, y) {
   const p = clamp((y - L.aboutTop) / L.aboutPin);
   const raw = (y - L.aboutTop) / L.aboutPin;
   // phones: the first line rises with the section instead of after it, so ABOUT ME never sits alone
-  const win = L.mob ? [[-.4, -.12, .26, .34], [.3, .4, .56, .64], [.6, .7, 9, 9]] : [[-.12, .02, .26, .34], [.3, .4, .56, .64], [.6, .7, 9, 9]];
+  const win = L.mob ? [[-.42, -.16, .10, .19], [.20, .29, .41, .50], [.51, .60, 9, 9]] : [[-.20, -.02, .10, .19], [.20, .29, .41, .50], [.51, .60, 9, 9]];
   D.storyLines.forEach((lns, i) => {
     const [a, b, c, d] = win[i];
     const inT = easeOut(seg(raw, a, b)), outT = easeOut(seg(raw, c, d));
@@ -451,9 +498,9 @@ function updateAbout(dt, y) {
       el.style.transform = `translate3d(0,${(1 - iT) * 150 - oT * 165}%,0)`;
     });
   });
-  const settle = ease(seg(p, .72, 1));
+  const settle = ease(seg(p, .64, .92));
   D.flow.style.transform = `translate3d(0,${L.shift0 * (1 - settle)}px,0)`;
-  const body = seg(p, .78, 1);
+  const body = seg(p, .70, .96);
   const blob = D.blob;
   const bk = easeOut(body);
   blob.style.opacity = bk;
@@ -461,7 +508,7 @@ function updateAbout(dt, y) {
   const wob = reduced ? 0 : Math.sin(performance.now() / 1400) * 3;
   blob.style.borderRadius = `${58 + wob}% ${42 - wob}% ${46 + wob}% ${54 - wob}% / ${48 - wob}% ${52 + wob}% ${48 + wob}% ${52 - wob}%`;
   D.revealAbout.forEach((el, i) => el.classList.toggle('in', body > .25 + Math.min(i, 6) * .06));
-  const play = p > .84;
+  const play = p > .78;
   if (tadaah) {
     if (play !== A.played) { A.played = play; tadaah.play(play); }
     const r = D.aboutMascot.getBoundingClientRect();
@@ -943,7 +990,7 @@ async function intro() {
   greet.innerHTML = list.map(g => `<span class="gw" dir="${/[\u0600-\u06FF]/.test(g) ? 'rtl' : 'ltr'}">${esc(g)}</span>`).join('');
   const n = list.length, step = 100 / n;
   const E = 'cubic-bezier(.65,0,.35,1)';
-  const MOVE = fast ? 160 : 336, HOLD = fast ? 120 : 574, TOTAL = n * (MOVE + HOLD) + MOVE;   // each greeting rests ~0.57s (30% faster)
+  const MOVE = fast ? 160 : 240, HOLD = fast ? 120 : 400, TOTAL = n * (MOVE + HOLD) + MOVE;   // each greeting rests ~0.40s
   const frames = [{ transform: 'translate3d(0,100%,0)', offset: 0, easing: E }];
   for (let i = 0; i < n; i++) {
     frames.push({ transform: `translate3d(0,${-step * i}%,0)`, offset: (i * (MOVE + HOLD) + MOVE) / TOTAL, easing: 'linear' });

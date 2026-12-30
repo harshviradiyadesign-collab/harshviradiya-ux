@@ -706,12 +706,28 @@ export class HeroScene {
     });
   }
 
-  /* right side of the mascot's head, for the speech bubble */
+  /* mascot head anchor points on screen, so the speech bubble never covers the head */
   headScreen() {
-    const v = new THREE.Vector3(.36, .3, 0);
-    this.mascot.headPivot.localToWorld(v);
-    v.project(this.camera);
-    return { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h, vis: v.z < 1 };
+    const project = (lx, ly, lz) => {
+      const v = new THREE.Vector3(lx, ly, lz);
+      this.mascot.headPivot.localToWorld(v);
+      v.project(this.camera);
+      return { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h, vis: v.z < 1 };
+    };
+    const r = project(.36, .3, 0);
+    const l = project(-.36, .3, 0);
+    const c = project(0, .3, 0);
+    const t1 = project(0, .7, 0);
+    const t2 = project(.12, .68, .14);
+    return {
+      x: r.x,
+      y: r.y,
+      vis: r.vis,
+      leftX: Math.min(l.x, r.x),
+      rightX: Math.max(l.x, r.x),
+      cx: c.x,
+      topY: Math.min(t1.y, t2.y),
+    };
   }
 
   refreshScreen(img) {
